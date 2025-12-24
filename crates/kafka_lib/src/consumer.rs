@@ -233,12 +233,15 @@ impl KafkaConsumer {
     ///
     /// # Returns
     /// * `Ok(message)` - A borrowed message if available
-    /// * `Err(error)` - If no message is available or an error occurred
+    /// * `Err(error)` - If no message is available or an error occurred (including timeout)
     pub async fn recv(
         &self,
-        _timeout: Duration,
+        timeout: Duration,
     ) -> Result<rdkafka::message::BorrowedMessage<'_>, rdkafka::error::KafkaError> {
-        self.consumer.recv().await
+        match tokio::time::timeout(timeout, self.consumer.recv()).await {
+            Ok(result) => result,
+            Err(_) => Err(rdkafka::error::KafkaError::NoMessageReceived),
+        }
     }
 
     /// Manually commits offsets for the current assignment.
